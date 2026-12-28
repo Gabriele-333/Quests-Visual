@@ -242,11 +242,16 @@ public abstract class ChapterImageButtonMixin {
 
     // Rebuilds the delete-confirmation text ("delete_item" with the icon's toString()
     // as argument) with the item's/multiblock's display name instead.
+    //
+    // The target names no descriptor on purpose. Up to FTB Quests 2101.1.39 the button calls
+    // setYesNoText(Component), since 2101.1.40 setYesNoText(Component, Icon, Icon): the text is
+    // the first argument of both, so this finds either one. (@ModifyArg takes a single @At, so
+    // listing both forms side by side is not possible here.)
     @ModifyArg(
             method = "onClicked",
             at = @At(
                     value = "INVOKE",
-                    target = "Ldev/ftb/mods/ftblibrary/ui/ContextMenuItem;setYesNoText(Lnet/minecraft/network/chat/Component;)Ldev/ftb/mods/ftblibrary/ui/ContextMenuItem;"
+                    target = "Ldev/ftb/mods/ftblibrary/ui/ContextMenuItem;setYesNoText"
             ),
             index = 0
     )

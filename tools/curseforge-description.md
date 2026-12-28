@@ -81,4 +81,4 @@ Optional integrations are available for:
 
 **Requirements**
 
-FTB Quests 2101.1.28 or newer (it brings FTB Library, FTB Teams and Architectury along with it). Tested against the latest release, 2101.1.36.
+FTB Quests 2101.1.28 or newer (it brings FTB Library, FTB Teams and Architectury along with it). Tested against the latest release, 2101.1.42.
