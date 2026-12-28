@@ -20,8 +20,9 @@ import java.util.WeakHashMap;
  * allows view rotation ({@link OrbitDraggable#orbitViewRotate()} - always true for
  * mannequins and entities, opt-in for multiblocks), non-editors can drag too, but that is a
  * <i>view</i> drag: it does not persist - the angle is only held client-side (in
- * {@link #heldView}, keyed weakly by the image so it resets when the chapter reloads), and a
- * right-click on the display drops it again ({@link #resetView}).</p>
+ * {@link #heldView}, keyed weakly by the image so it resets when the chapter reloads), a
+ * right-click on the display drops it again ({@link #resetView}), and so does closing and
+ * reopening the quest book ({@link #resetAllViews}).</p>
  *
  * <p><b>Render routing.</b> {@code ChapterImageButtonMixin} sets the {@link #renderContext}
  * (the image about to draw) right before its icon draws, and each icon's {@code draw} asks
@@ -156,6 +157,23 @@ public final class DisplayOrbitDrag {
                 target.getChapter().getQuestFile().canEdit(), heldView.size(),
                 dropped == null ? "no held view angle to reset" : "reset from " + dropped[0] + "x" + dropped[1]);
         return dropped != null;
+    }
+
+    /**
+     * Drops every held view angle (and any drag in progress), so all displays go back to the
+     * orientation the quest author saved. Called each time a new {@code QuestScreen} is built
+     * ({@code QuestScreenMixin}): FTB builds a fresh one every time the quest book is opened
+     * ({@code ClientQuestFile#openQuestGui}), so a player's view drags last only until the book
+     * is closed. Sub-screens opened from the book (reward choice, configs) return to the same
+     * instance and keep the angles.
+     *
+     * <p>FTB also rebuilds the screen on {@code refreshGui} (an editor's edit, edit mode
+     * toggled, lock/reward-blocking sync, theme reload): the held angles reset there too, which
+     * is harmless - none of those happen while a player is quietly looking at a display.</p>
+     */
+    public static void resetAllViews() {
+        heldView.clear();
+        clear();
     }
 
     /**

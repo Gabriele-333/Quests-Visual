@@ -16,6 +16,7 @@ import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.PlayerModelPart;
 import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -170,12 +171,40 @@ public final class MannequinRenderer {
         }
     }
 
-    /** The shared fake player, rebuilt if the client level changed (world reload). */
+    /**
+     * The shared fake player, rebuilt if the client level changed (world reload).
+     *
+     * <p>It shows the outer layers of the skin (hat, jacket, sleeves, trouser legs) the way the
+     * viewer has them set in Skin Customization - the same thing the inventory preview shows.
+     * A player's renderer only draws those layers when the player's synced customisation byte
+     * says so, and on a freshly built player that byte is 0: nothing ever sends it one, so the
+     * mannequin used to wear the bare base layer of the skin. The cape stays off: it is a
+     * cosmetic of the account, not part of the skin, and a display is there to show the gear.</p>
+     *
+     * <p>It is never a spectator. Sharing the viewer's profile means sharing the viewer's UUID, and
+     * a client-side player looks its game mode up by UUID in the player list
+     * ({@code AbstractClientPlayer#isSpectator}): a viewer in spectator mode made the mannequin a
+     * spectator too, and a spectator is drawn as a lone head - {@code PlayerRenderer} hides the
+     * rest of the model and {@code LivingEntityRenderer} skips every layer, armour and held items
+     * included. That is what made the mannequins vanish in packs whose quests are edited in
+     * spectator mode.</p>
+     */
     private static AbstractClientPlayer mannequin(Minecraft mc) {
         ClientLevel level = mc.level;
         if (mannequin == null || mannequinLevel != level) {
             try {
-                mannequin = new RemotePlayer(level, mc.player.getGameProfile());
+                mannequin = new RemotePlayer(level, mc.player.getGameProfile()) {
+                    @Override
+                    public boolean isModelPartShown(PlayerModelPart part) {
+                        return part != PlayerModelPart.CAPE
+                                && Minecraft.getInstance().options.isModelPartEnabled(part);
+                    }
+
+                    @Override
+                    public boolean isSpectator() {
+                        return false;
+                    }
+                };
                 mannequinLevel = level;
             } catch (Throwable t) {
                 LOGGER.error("[GabrieleQuests/QuestsTools] Could not create the mannequin entity", t);

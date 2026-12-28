@@ -9,6 +9,7 @@
   "client": [
     "ChapterImageButtonMixin",
     "ChapterImageMixin",
+    "EntityRenderDispatcherMixin",
     "QuestAccessor",
     "QuestButtonMixin",
     "QuestPanelMixin",

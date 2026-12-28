@@ -67,8 +67,42 @@ public final class BlockStates {
         return false;
     }
 
+    /**
+     * The serialised value of a property ("x", "true", ...), or {@code null} when the state is
+     * null or has no property of that name.
+     */
+    @Nullable
+    public static String value(@Nullable BlockState state, String property) {
+        if (state == null) {
+            return null;
+        }
+        for (Property<?> prop : state.getProperties()) {
+            if (prop.getName().equals(property)) {
+                return valueName(state, prop);
+            }
+        }
+        return null;
+    }
+
+    /** True when the state has a property of that name and it can take this value. */
+    public static boolean accepts(@Nullable BlockState state, String property, String value) {
+        if (state == null) {
+            return false;
+        }
+        for (Property<?> prop : state.getProperties()) {
+            if (prop.getName().equals(property)) {
+                return prop.getValue(value).isPresent();
+            }
+        }
+        return false;
+    }
+
     private static <T extends Comparable<T>> BlockState withValue(BlockState state, Property<T> prop,
                                                                  String value) {
         return prop.getValue(value).map(v -> state.setValue(prop, v)).orElse(state);
+    }
+
+    private static <T extends Comparable<T>> String valueName(BlockState state, Property<T> prop) {
+        return prop.getName(state.getValue(prop));
     }
 }

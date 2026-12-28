@@ -55,6 +55,17 @@ public final class DisplayNameTags {
         current = null;
     }
 
+    /**
+     * Whether a display is drawing an entity right now. Also read by
+     * {@code EntityRenderDispatcherMixin}: a renderer that looks up its own light (the Twilight
+     * Forest's Naga segments take the parent's) would otherwise read the world at the display
+     * entity's position - the world origin, often underground - and come out black next to a
+     * full-bright parent.
+     */
+    public static boolean drawing() {
+        return current != null;
+    }
+
     private static void onRenderNameTag(RenderNameTagEvent event) {
         if (current != null && event.getEntity() == current) {
             event.setCanRender(TriState.FALSE);

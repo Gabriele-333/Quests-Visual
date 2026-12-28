@@ -4,6 +4,7 @@ import dev.ftb.mods.ftblibrary.ui.Button;
 import dev.ftb.mods.ftblibrary.ui.ContextMenuItem;
 import dev.ftb.mods.ftbquests.quest.Movable;
 import dev.ftb.mods.ftbquests.quest.QuestObjectBase;
+import net.gabriele333.gabrielequests.client.DisplayOrbitDrag;
 import net.gabriele333.gabrielequests.client.ShapeMenu;
 import net.gabriele333.gabrielequests.client.TransformMenu;
 import org.spongepowered.asm.mixin.Final;
@@ -35,6 +36,16 @@ public abstract class QuestScreenMixin {
     @Shadow
     @Final
     List<Movable> selectedObjects;
+
+    /**
+     * A new quest book = the displays back as the author left them. FTB constructs a fresh
+     * {@code QuestScreen} every time the book is opened, so this is "close and reopen resets
+     * the player's view drags" - the same thing a right-click does on a single display.
+     */
+    @Inject(method = "<init>", at = @At("RETURN"))
+    private void queststools$resetHeldViews(CallbackInfo ci) {
+        DisplayOrbitDrag.resetAllViews();
+    }
 
     @Inject(method = "addObjectMenuItems", at = @At("TAIL"))
     private void queststools$addSetShapeItem(List<ContextMenuItem> contextMenu, Button button, Runnable gui, QuestObjectBase object, Movable deletionFocus, CallbackInfo ci) {

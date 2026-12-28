@@ -102,6 +102,9 @@ public enum PortalShape {
         @Nullable
         Map<BlockPos, BlockState> generateNormalized(PortalSpec spec, BlockState frame,
                                                      @Nullable BlockState portal) {
+            // A portal block with a three-way axis (Atlantis) lies flat on "y"; one without an
+            // axis, or with vanilla's two-way one, is left as it is.
+            BlockState surface = BlockStates.with(portal, "axis", "y");
             int wide = spec.width() + 2;
             int deep = spec.depth() + 2;
             int level = spec.base() ? 1 : 0;
@@ -124,8 +127,8 @@ public enum PortalShape {
                                 map.put(new BlockPos(x, level + 1, z), plant);
                             }
                         }
-                    } else if (portal != null) {
-                        map.put(new BlockPos(x, level, z), portal);
+                    } else if (surface != null) {
+                        map.put(new BlockPos(x, level, z), surface);
                     }
                 }
             }

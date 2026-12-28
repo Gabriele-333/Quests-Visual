@@ -1,9 +1,17 @@
 package net.gabriele333.gabrielequests.client.portal;
 
 import net.gabriele333.gabrielequests.client.render.BlockStates;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.EndPortalBlock;
+import net.minecraft.world.level.block.EndPortalFrameBlock;
+import net.minecraft.world.level.block.NetherPortalBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.fml.ModList;
 import org.jetbrains.annotations.Nullable;
 
@@ -26,10 +34,12 @@ import java.util.Set;
  *       {@code portal/edge} = dirt-ish, {@code portal/generated_decoration} = flowers and
  *       mushrooms).</li>
  *   <li><b>Discovery</b>: every other block registered under an id that ends in
- *       {@code _portal} (or is exactly {@code portal}), whatever mod added it. Those get an
- *       upright frame of the best frame block that can be found in the same mod, or obsidian.
- *       A guessed default is not always right, which is why the frame, shape and size are all
- *       editable - the guess only decides where the author starts.</li>
+ *       {@code _portal} (or is exactly {@code portal}), whatever mod added it. Those get a
+ *       frame of the best frame block that can be found in the same mod, or obsidian, laid
+ *       out upright or as a flat end-portal ring according to what the portal block says
+ *       about itself ({@link #liesFlat}). A guessed default is not always right, which is why
+ *       the frame, shape and size are all editable - the guess only decides where the author
+ *       starts.</li>
  * </ol>
  *
  * <p>Discovery works off {@link BuiltInRegistries#BLOCK}, which is identical on a client and
@@ -103,9 +113,10 @@ public final class PortalCatalog {
 
     /**
      * The starting spec for a portal block: its built-in structure when we know one, otherwise
-     * an upright frame with the best frame block guessable from the mod's own blocks. An id
-     * nothing provides keeps its id (and renders as a placeholder) rather than being silently
-     * swapped for another portal.
+     * the best frame block guessable from the mod's own blocks, laid out flat or upright
+     * depending on what the portal block itself says about its orientation (see
+     * {@link #liesFlat}). An id nothing provides keeps its id (and renders as a placeholder)
+     * rather than being silently swapped for another portal.
      */
     public static PortalSpec defaultsFor(String portalId) {
         for (PortalSpec spec : BUILT_IN) {
@@ -113,7 +124,72 @@ public final class PortalCatalog {
                 return spec;
             }
         }
-        return arch(portalId, guessFrame(portalId));
+        String frameId = guessFrame(portalId);
+        if (liesFlat(portalId, frameId)) {
+            // The end portal's layout - 3x3 surface, 12 frames, no corners - is what every flat
+            // mod portal found so far copies (Atlantis literally subclasses both blocks).
+            return flat(portalId, frameId, 3, 3, false, false, false, true);
+        }
+        return arch(portalId, frameId);
+    }
+
+    /**
+     * Whether a portal we have no recipe for is a horizontal one (end-portal family) rather
+     * than an upright frame. Guessing "upright" for everything drew the Atlantis portal and
+     * DivineRPG's Arcana portal standing on edge. The evidence, strongest first:
+     * <ol>
+     *   <li>the block's class: a subclass of vanilla's {@link EndPortalBlock} or
+     *       {@link NetherPortalBlock} has already told us (Atlantis extends the former);</li>
+     *   <li>an {@code axis} property: defaulting to {@code y} means lying flat, while one that
+     *       cannot take {@code y} at all is vanilla's two-axis nether-portal property;</li>
+     *   <li>the outline shape: a full-width slab thinner than a block is a flat surface
+     *       (Arcana is {@code y 5..8}), a full-height sheet thin on one horizontal axis is an
+     *       upright one;</li>
+     *   <li>the frame: end-portal-frame blocks (the class, or an {@code eye} socket) ring a
+     *       flat portal.</li>
+     * </ol>
+     * Anything inconclusive stays upright, the shape most mod portals have.
+     */
+    static boolean liesFlat(String portalId, String frameId) {
+        BlockState portal = BlockStates.state(portalId);
+        if (portal == null) {
+            return false;
+        }
+        if (portal.getBlock() instanceof EndPortalBlock) {
+            return true;
+        }
+        if (portal.getBlock() instanceof NetherPortalBlock) {
+            return false;
+        }
+        String axis = BlockStates.value(portal, "axis");
+        if (axis != null) {
+            if (axis.equals("y")) {
+                return true;
+            }
+            if (!BlockStates.accepts(portal, "axis", "y")) {
+                return false;
+            }
+        }
+        try {
+            VoxelShape shape = portal.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+            if (!shape.isEmpty()) {
+                AABB box = shape.bounds();
+                boolean thinX = box.getXsize() < 0.75D;
+                boolean thinY = box.getYsize() < 0.75D;
+                boolean thinZ = box.getZsize() < 0.75D;
+                if (thinY && !thinX && !thinZ) {
+                    return true;
+                }
+                if (!thinY && thinX != thinZ) {
+                    return false;
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // A shape that wants a real level tells us nothing; fall through to the frame.
+        }
+        BlockState frame = BlockStates.state(frameId);
+        return frame != null
+                && (frame.getBlock() instanceof EndPortalFrameBlock || BlockStates.has(frame, "eye"));
     }
 
     /** The portal a fresh display starts on: the nether portal, or whatever else exists. */
@@ -166,8 +242,9 @@ public final class PortalCatalog {
 
     /**
      * The most plausible frame for a portal we have no recipe for: a same-mod block whose name
-     * pairs the portal's with "frame", else any block of that mod whose name mentions both a
-     * portal and a frame, else obsidian. Only a starting point - the author picks the frame in
+     * pairs the portal's with "frame", else - if the mod has no other portal - any block of
+     * that mod whose name mentions both a portal and a frame, else obsidian. Only a starting
+     * point - the author picks the frame in
      * the properties screen.
      */
     private static String guessFrame(String portalId) {
@@ -184,10 +261,18 @@ public final class PortalCatalog {
                 return id;
             }
         }
-        for (ResourceLocation other : BuiltInRegistries.BLOCK.keySet()) {
-            if (other.getNamespace().equals(namespace)
-                    && other.getPath().contains("portal") && other.getPath().contains("frame")) {
-                return other.toString();
+        // "Any portal frame of the mod" only means "this portal's frame" when the mod has one
+        // portal. DivineRPG has nine, and its one frame block belongs to the flat Arcana portal:
+        // handing it to the upright Iceika/Eden/... portals drew them in the wrong mod's ring.
+        long portals = BuiltInRegistries.BLOCK.keySet().stream()
+                .filter(other -> other.getNamespace().equals(namespace) && looksLikePortal(other))
+                .count();
+        if (portals <= 1) {
+            for (ResourceLocation other : BuiltInRegistries.BLOCK.keySet()) {
+                if (other.getNamespace().equals(namespace)
+                        && other.getPath().contains("portal") && other.getPath().contains("frame")) {
+                    return other.toString();
+                }
             }
         }
         return OBSIDIAN;
